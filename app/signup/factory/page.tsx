@@ -21,7 +21,6 @@ export default function FactorySignup() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({
@@ -73,19 +72,20 @@ export default function FactorySignup() {
 
       if (signUpError) {
         setError(signUpError.message);
+        setLoading(false);
         return;
       }
 
-      const user = data.user;
-      if (!user) {
-        setError('Failed to get user after signup');
+      if (!data.user) {
+        setError('Erreur lors de la création du compte');
+        setLoading(false);
         return;
       }
 
       const { error: profileError } = await supabase
         .from('profiles')
-        .insert({
-          id: user.id,
+        .upsert({
+          id: data.user.id,
           role: 'factory',
           company_name: formData.company_name,
           contact_email: formData.email,
@@ -94,24 +94,11 @@ export default function FactorySignup() {
 
       if (profileError) {
         setError(profileError.message);
+        setLoading(false);
         return;
       }
 
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: formData.email,
-        password: formData.password
-      });
-
-      if (signInError) {
-        setError('Account created but auto-login failed. Please log in manually.');
-        setTimeout(() => router.push('/login'), 2000);
-        return;
-      }
-
-      setSuccess(true);
-      setTimeout(() => {
-        router.push('/dashboard/factory');
-      }, 1500);
+      router.push('/dashboard/factory');
 
     } catch (err) {
       setError('An unexpected error occurred.');
@@ -192,12 +179,6 @@ export default function FactorySignup() {
           <span style={{ color: '#475569', fontSize: '12px' }}>or sign up with email</span>
           <div style={{ flex: 1, height: 1, background: '#1e2a45' }} />
         </div>
-
-        {success && (
-          <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: '12px', color: '#4ade80', fontSize: '13px', textAlign: 'center' }}>
-            Registration successful! Redirecting to dashboard...
-          </div>
-        )}
 
         {error && (
           <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '12px', color: '#ef4444', fontSize: '13px' }}>
