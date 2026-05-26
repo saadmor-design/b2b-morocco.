@@ -29,81 +29,47 @@ export default function BuyerSignup() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+    e.preventDefault()
+    setLoading(true)
+    setError('')
 
-    if (!formData.company_name.trim()) {
-      setError('Company name is required');
-      return;
-    }
-    if (!formData.email.trim()) {
-      setError('Email is required');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      setError('Please enter a valid email address');
-      return;
-    }
+    // Validate password
     if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
+      setError('Mot de passe minimum 6 caractères')
+      setLoading(false)
+      return
     }
 
-    setLoading(true);
+    // SIGNUP — not signin
+    const { data, error: authError } = await supabase.auth.signUp({
+      email: formData.email,
+      password: formData.password,
+    })
 
-    try {
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
-        options: {
-          data: {
-            role: 'buyer',
-            company_name: formData.company_name,
-            phone: formData.phone,
-            city: formData.city,
-            type_of_business: formData.type_of_business,
-            typical_order_size: formData.typical_order_size,
-            product_categories: formData.product_categories
-          }
-        }
-      });
-
-      if (signUpError) {
-        setError(signUpError.message);
-        setLoading(false);
-        return;
-      }
-
-      if (!data.user) {
-        setError('Erreur lors de la création du compte');
-        setLoading(false);
-        return;
-      }
-
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .upsert({
-          id: data.user.id,
-          role: 'buyer',
-          company_name: formData.company_name,
-          contact_email: formData.email,
-          verified: false
-        });
-
-      if (profileError) {
-        setError(profileError.message);
-        setLoading(false);
-        return;
-      }
-
-      router.push('/dashboard/buyer');
-
-    } catch (err) {
-      setError('An unexpected error occurred.');
-    } finally {
-      setLoading(false);
+    if (authError) {
+      setError(authError.message)
+      setLoading(false)
+      return
     }
-  };
+
+    if (!data.user) {
+      setError('Erreur création compte, réessayez')
+      setLoading(false)
+      return
+    }
+
+    // Create profile
+    await supabase.from('profiles').upsert({
+      id: data.user.id,
+      role: 'buyer',
+      company_name: formData.company_name,
+      contact_email: formData.email,
+      verified: false,
+    })
+
+    // Redirect immediately
+    router.push('/dashboard/buyer')
+  }
 
   const handleGoogleSignup = async () => {
     setGoogleLoading(true);
